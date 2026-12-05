@@ -1,0 +1,997 @@
+
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Authentication & Authorization</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f0f2f5;
+            color: #263348;
+            margin: 0;
+        }
+
+        header {
+            background: #23354d;
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        header h1 {
+            margin: 0 0 10px;
+        }
+
+        main {
+            max-width: 1100px;
+            margin: 25px auto;
+            padding: 15px;
+        }
+
+        section {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            overflow-x: auto;
+        }
+
+        .forms {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 11px;
+            margin: 6px 0;
+            border: 1px solid #bbb;
+            border-radius: 5px;
+            font-size: 15px;
+        }
+
+        button {
+            background: #285b9b;
+            color: white;
+            border: none;
+            padding: 11px 16px;
+            margin: 5px 3px 5px 0;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #19477f;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .delete {
+            background: #b83232;
+        }
+
+        .good {
+            color: #16803c;
+        }
+
+        .bad {
+            color: #c52b2b;
+        }
+
+        .validation {
+            font-size: 14px;
+            line-height: 1.9;
+        }
+
+        pre {
+            background: #f4f6f8;
+            padding: 15px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            border-radius: 5px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 15px;
+            font-size: 14px;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+
+        th {
+            background: #e9eef5;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        @media (max-width: 700px) {
+            .forms {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Authentication & Authorization</h1>
+</header>
+
+<main>
+
+    <div class="forms">
+
+        <section>
+            <h2>1. Registration</h2>
+
+            <form id="registerForm">
+                <input id="regName" placeholder="Аты">
+
+                <input id="regEmail" placeholder="Email">
+
+                <input id="regPassword"
+                       type="password"
+                       placeholder="Пароль">
+
+                <input id="regConfirm"
+                       type="password"
+                       placeholder="Парольді қайталау">
+
+                <div>Role: customer</div>
+
+                <h3>Валидация</h3>
+
+                <div class="validation">
+                    <div id="vName">✗ Аты енгізілген</div>
+                    <div id="vEmail">✗ Email дұрыс</div>
+                    <div id="vLength">✗ Кемінде 8 таңба</div>
+                    <div id="vUpper">✗ Бас әріп бар</div>
+                    <div id="vLower">✗ Кіші әріп бар</div>
+                    <div id="vNumber">✗ Сан бар</div>
+                    <div id="vMax">✗ 72 байттан аспайды</div>
+                    <div id="vConfirm">✗ Парольдер сәйкес</div>
+                </div>
+
+                <button type="submit">Тіркелу</button>
+            </form>
+
+            <pre id="registerResult">Нәтиже күтілуде</pre>
+        </section>
+
+        <section>
+            <h2>2. Login</h2>
+
+            <form id="loginForm">
+                <input id="loginEmail" placeholder="Email">
+
+                <input id="loginPassword"
+                       type="password"
+                       placeholder="Пароль">
+
+                <button type="submit">Кіру</button>
+            </form>
+
+            <button onclick="logout()">Шығу</button>
+
+            <h3>Аутентификация нәтижесі</h3>
+
+            <pre id="loginResult">Жүйеге кірмеген</pre>
+
+            <h3>JWT Token</h3>
+
+            <pre id="tokenResult">Токен жоқ</pre>
+        </section>
+
+    </div>
+
+    <section>
+        <h2>3. Authentication Middleware</h2>
+
+        <button onclick="profile()">
+            Профильді ашу
+        </button>
+
+        <button onclick="withoutToken()">
+            Токенсіз тексеру
+        </button>
+
+        <button onclick="invalidToken()">
+            Жарамсыз токен
+        </button>
+
+        <pre id="profileResult">Нәтиже күтілуде</pre>
+    </section>
+
+    <section>
+        <h2>4. Authorization Middleware</h2>
+
+        <p id="roleResult">Ағымдағы рөл: анықталмаған</p>
+
+        <button onclick="checkPermission()">
+            Ресурс қосу құқығын тексеру
+        </button>
+
+        <pre id="permissionResult">Нәтиже күтілуде</pre>
+    </section>
+
+    <section>
+        <h2>5. Resources — CRUD</h2>
+
+        <button onclick="loadResources()">
+            Ресурстарды қарау (GET)
+        </button>
+
+        <div id="adminControls" class="hidden">
+            <input id="resourceId"
+                   type="number"
+                   placeholder="Ресурс ID — өзгерту немесе жою үшін">
+
+            <input id="resourceName"
+                   placeholder="Ресурс атауы">
+
+            <textarea id="resourceDescription"
+                      placeholder="Сипаттамасы"></textarea>
+
+            <button onclick="addResource()">
+                Қосу (POST)
+            </button>
+
+            <button onclick="editResource()">
+                Өзгерту (PUT)
+            </button>
+
+            <button class="delete" onclick="deleteResource()">
+                Жою (DELETE)
+            </button>
+        </div>
+
+        <pre id="resourceResult">Нәтиже күтілуде</pre>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Атауы</th>
+                    <th>Сипаттамасы</th>
+                    <th>Уақыты</th>
+                </tr>
+            </thead>
+            <tbody id="resourcesTable"></tbody>
+        </table>
+    </section>
+
+    <section id="adminPanel" class="hidden">
+
+        <h2>6. Admin Panel</h2>
+
+        <button onclick="loadAdmin()">
+            Деректерді жаңарту
+        </button>
+
+        <h3>Тіркелген пайдаланушылар</h3>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Аты</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Тіркелген уақыты</th>
+                </tr>
+            </thead>
+            <tbody id="usersTable"></tbody>
+        </table>
+
+        <h3>Login History</h3>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Кіру уақыты</th>
+                </tr>
+            </thead>
+            <tbody id="historyTable"></tbody>
+        </table>
+
+        <pre id="adminResult"></pre>
+    </section>
+
+    <section>
+        <h2>7. API тестілеу</h2>
+
+        <p>
+            Барлық тестті орындау үшін Admin аккаунтымен кіріңіз.
+            Тест жаңа customer аккаунтын автоматты түрде жасайды.
+        </p>
+
+        <button id="testButton" onclick="runTests()">
+            Барлық тестті орындау
+        </button>
+
+        <p id="testSummary">Тесттер орындалмаған</p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>№</th>
+                    <th>Тест сценарийі</th>
+                    <th>Күтілетін</th>
+                    <th>Нақты статус</th>
+                    <th>Нәтиже</th>
+                </tr>
+            </thead>
+            <tbody id="testsTable"></tbody>
+        </table>
+    </section>
+
+</main>
+
+<script>
+
+    let token = "";
+    let role = "";
+
+    const el = id => document.getElementById(id);
+
+    const value = id => el(id).value;
+
+    function show(id, data) {
+        el(id).textContent =
+            typeof data === "string"
+                ? data
+                : JSON.stringify(data, null, 2);
+    }
+
+    function mark(id, valid, text) {
+        el(id).textContent =
+            (valid ? "✓ " : "✗ ") + text;
+
+        el(id).className = valid ? "good" : "bad";
+
+        return valid;
+    }
+
+
+    // ВАЛИДАЦИЯ
+
+    function validate() {
+        const p = value("regPassword");
+
+        const checks = [
+            mark("vName",
+                value("regName").trim().length > 0,
+                "Аты енгізілген"),
+
+            mark("vEmail",
+                /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+                    value("regEmail").trim()
+                ),
+                "Email дұрыс"),
+
+            mark("vLength",
+                p.length >= 8,
+                "Кемінде 8 таңба"),
+
+            mark("vUpper",
+                /[A-Z]/.test(p),
+                "Бас әріп бар"),
+
+            mark("vLower",
+                /[a-z]/.test(p),
+                "Кіші әріп бар"),
+
+            mark("vNumber",
+                /[0-9]/.test(p),
+                "Сан бар"),
+
+            mark("vMax",
+                p.length > 0 &&
+                new TextEncoder().encode(p).length <= 72,
+                "72 байттан аспайды"),
+
+            mark("vConfirm",
+                p.length > 0 &&
+                p === value("regConfirm"),
+                "Парольдер сәйкес")
+        ];
+
+        return checks.every(Boolean);
+    }
+
+    el("registerForm").addEventListener(
+        "input", validate
+    );
+
+    validate();
+
+
+    // API СҰРАНЫСТАРЫ
+
+    async function api(url, method = "GET", body, jwt = token) {
+        const headers = {
+            "Content-Type": "application/json"
+        };
+
+        if (jwt) {
+            headers.Authorization = "Bearer " + jwt;
+        }
+
+        const response = await fetch(url, {
+            method,
+            headers,
+            body: body === undefined
+                ? undefined
+                : JSON.stringify(body)
+        });
+
+        return {
+            status: response.status,
+            data: await response.json()
+        };
+    }
+
+
+    // REGISTRATION
+
+    el("registerForm").onsubmit = async event => {
+        event.preventDefault();
+
+        if (!validate()) {
+            show("registerResult",
+                "Валидациядан өтпеді. Өрістерді тексеріңіз.");
+            return;
+        }
+
+        const result = await api(
+            "/api/register",
+            "POST",
+            {
+                name: value("regName"),
+                email: value("regEmail"),
+                password: value("regPassword"),
+                role: "customer"
+            },
+            ""
+        );
+
+        show("registerResult", result);
+
+        if (result.status === 201) {
+            el("loginEmail").value = value("regEmail");
+            el("regPassword").value = "";
+            el("regConfirm").value = "";
+            validate();
+
+            if (role === "admin") {
+                await loadAdmin();
+            }
+        }
+    };
+
+
+    // LOGIN
+
+    el("loginForm").onsubmit = async event => {
+        event.preventDefault();
+
+        logout();
+
+        const result = await api(
+            "/api/login",
+            "POST",
+            {
+                email: value("loginEmail"),
+                password: value("loginPassword")
+            },
+            ""
+        );
+
+        const { token: receivedToken, ...info } = result.data;
+
+        show("loginResult", {
+            status: result.status,
+            data: info
+        });
+
+        if (result.status === 200) {
+            token = receivedToken;
+            role = result.data.user.role;
+
+            show("tokenResult", token);
+
+            show("roleResult", "Ағымдағы рөл: " + role);
+
+            el("adminPanel").classList.toggle(
+                "hidden", role !== "admin"
+            );
+
+            el("adminControls").classList.toggle(
+                "hidden", role !== "admin"
+            );
+
+            el("loginPassword").value = "";
+
+            await profile();
+            await loadResources();
+
+            if (role === "admin") {
+                await loadAdmin();
+            }
+        }
+    };
+
+
+    // LOGOUT
+
+    function logout() {
+        token = "";
+        role = "";
+
+        show("loginResult", "Жүйеге кірмеген");
+        show("tokenResult", "Токен жоқ");
+        show("roleResult", "Ағымдағы рөл: анықталмаған");
+        show("profileResult", "Жүйеден шықты");
+        show("permissionResult", "Нәтиже күтілуде");
+        show("adminResult", "");
+
+        el("adminPanel").classList.add("hidden");
+        el("adminControls").classList.add("hidden");
+
+        el("usersTable").replaceChildren();
+        el("historyTable").replaceChildren();
+    }
+
+
+    // AUTHENTICATION MIDDLEWARE
+
+    async function profile() {
+        show("profileResult",
+            await api("/api/profile"));
+    }
+
+    async function withoutToken() {
+        show("profileResult",
+            await api("/api/profile", "GET", undefined, ""));
+    }
+
+    async function invalidToken() {
+        show("profileResult",
+            await api(
+                "/api/profile",
+                "GET",
+                undefined,
+                "invalid.jwt.token"
+            ));
+    }
+
+
+    // AUTHORIZATION MIDDLEWARE
+
+    async function checkPermission() {
+        const result = await api(
+            "/api/resources",
+            "POST",
+            {
+                name: "Authorization test",
+                description: "Рөлді тексеру"
+            }
+        );
+
+        show("permissionResult", result);
+
+        if (result.status === 201) {
+            await api(
+                "/api/resources/" + result.data.id,
+                "DELETE"
+            );
+
+            await loadResources();
+        }
+    }
+
+
+    // КЕСТЕНІ ТОЛТЫРУ
+
+    function fillTable(id, rows, keys) {
+        const tbody = el(id);
+
+        tbody.replaceChildren();
+
+        for (const row of rows) {
+            const tr = document.createElement("tr");
+
+            for (const key of keys) {
+                const td = document.createElement("td");
+
+                let data = row[key] ?? "-";
+
+                if (key === "created_at" ||
+                    key === "login_time") {
+
+                    if (data !== "-") {
+                        data = new Date(
+                            data.replace(" ", "T") + "Z"
+                        ).toLocaleString("kk-KZ");
+                    }
+                }
+
+                td.textContent = data;
+                tr.appendChild(td);
+            }
+
+            tbody.appendChild(tr);
+        }
+    }
+
+
+    // RESOURCES
+
+    async function loadResources() {
+        const result = await api("/api/resources");
+
+        if (result.status === 200) {
+            fillTable(
+                "resourcesTable",
+                result.data,
+                ["id", "name", "description", "created_at"]
+            );
+        }
+    }
+
+    function resourceBody() {
+        return {
+            name: value("resourceName"),
+            description: value("resourceDescription")
+        };
+    }
+
+    async function addResource() {
+        const result = await api(
+            "/api/resources",
+            "POST",
+            resourceBody()
+        );
+
+        show("resourceResult", result);
+        await loadResources();
+    }
+
+    async function editResource() {
+        const id = value("resourceId");
+
+        if (!id) {
+            show("resourceResult", "ID енгізіңіз");
+            return;
+        }
+
+        const result = await api(
+            "/api/resources/" + id,
+            "PUT",
+            resourceBody()
+        );
+
+        show("resourceResult", result);
+        await loadResources();
+    }
+
+    async function deleteResource() {
+        const id = value("resourceId");
+
+        if (!id) {
+            show("resourceResult", "ID енгізіңіз");
+            return;
+        }
+
+        if (!confirm("Ресурсты жоясыз ба?")) return;
+
+        const result = await api(
+            "/api/resources/" + id,
+            "DELETE"
+        );
+
+        show("resourceResult", result);
+        await loadResources();
+    }
+
+
+    // ADMIN PANEL
+
+    async function loadAdmin() {
+        const users = await api("/api/users");
+        const history = await api("/api/history");
+
+        if (users.status === 200) {
+            fillTable(
+                "usersTable",
+                users.data,
+                ["id", "name", "email", "role", "created_at"]
+            );
+        }
+
+        if (history.status === 200) {
+            fillTable(
+                "historyTable",
+                history.data,
+                ["id", "email", "role", "status", "login_time"]
+            );
+        }
+
+        show("adminResult", {
+            usersStatus: users.status,
+            historyStatus: history.status
+        });
+    }
+
+
+    // PDF-ТЕГІ БАРЛЫҚ ТЕСТТЕР
+
+    async function runTests() {
+        if (role !== "admin" || !token) {
+            alert("Алдымен Admin аккаунтымен кіріңіз");
+            return;
+        }
+
+        const adminToken = token;
+
+        el("testButton").disabled = true;
+        el("testsTable").replaceChildren();
+
+        let total = 0;
+        let passed = 0;
+        let resourceId = null;
+
+        const email = "test" + Date.now() + "@gmail.com";
+        const password = "Test12345";
+
+        const customer = {
+            name: "Test Customer",
+            email,
+            password,
+            role: "customer"
+        };
+
+        function record(name, expected, result, extra = true) {
+            total++;
+
+            const ok = result.status === expected && extra;
+
+            if (ok) passed++;
+
+            const tr = document.createElement("tr");
+
+            const values = [
+                total,
+                name,
+                expected,
+                result.status,
+                ok ? "PASS ✓" : "FAIL ✗"
+            ];
+
+            values.forEach((data, index) => {
+                const td = document.createElement("td");
+                td.textContent = data;
+
+                if (index === 4) {
+                    td.className = ok ? "good" : "bad";
+                }
+
+                tr.appendChild(td);
+            });
+
+            el("testsTable").appendChild(tr);
+
+            show("testSummary",
+                passed + " / " + total + " тест өтті");
+        }
+
+        try {
+
+            // Тест 1
+            const r1 = await api(
+                "/api/register", "POST", customer, ""
+            );
+
+            record("Жаңа пайдаланушы тіркеу", 201, r1);
+
+            // Тест 2
+            const r2 = await api(
+                "/api/register", "POST",
+                { ...customer, email: "wrong-email" }, ""
+            );
+
+            record("Қате email", 400, r2);
+
+            // Тест 3
+            const r3 = await api(
+                "/api/login", "POST",
+                { email, password }, ""
+            );
+
+            record(
+                "Дұрыс логин және JWT",
+                200, r3,
+                Boolean(r3.data.token)
+            );
+
+            const customerToken = r3.data.token || "";
+
+            // Тест 4
+            const r4 = await api(
+                "/api/login", "POST",
+                { email, password: "Wrong123" }, ""
+            );
+
+            record("Қате пароль", 401, r4);
+
+            // Тест 5
+            const r5 = await api(
+                "/api/profile", "GET", undefined, ""
+            );
+
+            record("Токенсіз профиль", 401, r5);
+
+            // Тест 6
+            const r6 = await api(
+                "/api/profile",
+                "GET", undefined, customerToken
+            );
+
+            record(
+                "Customer профилі", 200, r6,
+                r6.data.user?.role === "customer"
+            );
+
+            // Тест 7
+            const r7 = await api(
+                "/api/resources", "POST",
+                { name: "Customer test" },
+                customerToken
+            );
+
+            record("Customer ресурс қосуы", 403, r7);
+
+            // Тест 8
+            const r8 = await api(
+                "/api/resources", "POST",
+                { name: "Admin test" },
+                adminToken
+            );
+
+            resourceId = r8.data.id;
+
+            record("Admin ресурс қосуы", 201, r8);
+
+            // Тест 9
+            const r9 = await api(
+                "/api/resources/" + resourceId,
+                "DELETE", undefined, adminToken
+            );
+
+            record("Admin ресурс жоюы", 200, r9);
+
+            if (r9.status === 200) resourceId = null;
+
+            // Тест 10
+            const r10 = await api(
+                "/api/profile", "GET",
+                undefined, "invalid.token"
+            );
+
+            record("Жарамсыз JWT", 401, r10);
+
+
+            // ҚОСЫМША ТЕСТТЕР
+
+            const r11 = await api(
+                "/api/register", "POST", customer, ""
+            );
+
+            record("Қайталанған email", 400, r11);
+
+            const r12 = await api(
+                "/api/register", "POST",
+                {
+                    ...customer,
+                    email: "admin" + Date.now() + "@gmail.com",
+                    role: "admin"
+                }, ""
+            );
+
+            record("Admin болып өздігінен тіркелу", 403, r12);
+
+            const r13 = await api(
+                "/api/register", "POST",
+                {
+                    ...customer,
+                    email: "weak" + Date.now() + "@gmail.com",
+                    password: "123"
+                }, ""
+            );
+
+            record("Әлсіз пароль", 400, r13);
+
+            const r14 = await api(
+                "/api/resources", "GET", undefined, ""
+            );
+
+            record("Ресурсты токенсіз қарау", 200, r14);
+
+            const temp = await api(
+                "/api/resources", "POST",
+                { name: "PUT test" }, adminToken
+            );
+
+            resourceId = temp.data.id;
+
+            const r15 = await api(
+                "/api/resources/" + resourceId,
+                "PUT",
+                { name: "Updated resource" },
+                adminToken
+            );
+
+            record("Admin ресурс өзгертуі", 200, r15);
+
+            const r16 = await api(
+                "/api/register", "POST",
+                { name: "", email: "", password: "" },
+                ""
+            );
+
+            record("Бос міндетті өрістер", 400, r16);
+
+        } catch (err) {
+            show("testSummary", "Тест қатесі: " + err.message);
+        } finally {
+
+            try {
+                if (resourceId) {
+                    await api(
+                        "/api/resources/" + resourceId,
+                        "DELETE", undefined, adminToken
+                    );
+                }
+
+                await loadResources();
+
+                if (role === "admin") {
+                    await loadAdmin();
+                }
+            } finally {
+                el("testButton").disabled = false;
+            }
+        }
+    }
+
+    loadResources();
+
+</script>
+
+</body>
+</html>
